@@ -64,7 +64,7 @@
   $('logout').addEventListener('click', function () { api('POST', '/api/admin/logout', {}).finally(showLogin); });
 
   /* ---------- Điều hướng ---------- */
-  var TABS = ['van-don', 'khach-tk', 'khach-hang', 'hoi-thoai', 'ban-nhap', 'noi-dung', 'tai-khoan'];
+  var TABS = ['thong-ke', 'van-don', 'khach-tk', 'khach-hang', 'hoi-thoai', 'ban-nhap', 'noi-dung', 'tai-khoan'];
   var loaders = {};
   function route() {
     var t = location.hash.slice(1).split('/')[0];
@@ -604,6 +604,77 @@
     inp.order_code.focus();
   }
 
+
+  /* ---------- Thống kê website ---------- */
+  var statDays = 30;
+  var VIEW_NAME = { 'trang-chu': 'Trang chủ', 'dich-vu': 'Dịch vụ', 'cua-khau': 'Tình hình cửa khẩu', 'bang-gia': 'So sánh cước', 'tin-tuc': 'Tin tức', 'lien-he': 'Nhận báo giá', 'tra-cuu': 'Tra cứu vận đơn', 'tai-khoan': 'Tài khoản khách', khac: 'Khác' };
+  var DEV_NAME = { mobile: 'Điện thoại', tablet: 'Máy tính bảng', desktop: 'Máy tính' };
+  [].forEach.call(document.querySelectorAll('.seg-days button'), function (b) {
+    b.addEventListener('click', function () {
+      statDays = Number(b.dataset.days);
+      [].forEach.call(document.querySelectorAll('.seg-days button'), function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      loaders['thong-ke']();
+    });
+  });
+  var nf = function (n) { return Number(n).toLocaleString('vi-VN'); };
+  function dmy(iso) { var p = iso.split('-'); return +p[2] + '/' + +p[1]; }
+  loaders['thong-ke'] = function () {
+    api('GET', '/api/admin/stats?days=' + statDays).then(function (j) {
+      var t = $('stat-tiles'); t.textContent = '';
+      [['Lượt xem hôm nay', j.today.views], ['Khách hôm nay', j.today.visitors],
+        ['Lượt xem ' + j.days + ' ngày', j.totals.views], ['Lượt khách ' + j.days + ' ngày', j.totals.visitors],
+        ['Yêu cầu báo giá', j.leads], ['Tài khoản khách mới', j.signups], ['Vận đơn mới', j.orders], ['Câu hỏi trợ lý AI', j.chats]
+      ].forEach(function (x, i) { t.appendChild(h('div', { class: 'tile' + (i < 2 ? ' hot' : '') }, [h('span', { text: x[0] }), h('b', { text: nf(x[1]) })])); });
+      $('stat-note').textContent = 'Lượt xem doortodoor.com.vn, không dùng cookie, không lưu IP khách.' + (j.since_first ? ' Bắt đầu đo từ ' + fmtTime(j.since_first) + '.' : ' Chưa có lượt xem nào.') + ' "Lượt khách" đếm mỗi khách một lần mỗi ngày.';
+      $('stat-chart-title').textContent = 'Lượt xem theo ngày · ' + j.days + ' ngày gần nhất';
+      drawDaily(j.series);
+      bars($('stat-top'), j.top.map(function (r) { return [VIEW_NAME[r.view] || r.view, r.n]; }), 'lượt xem');
+      bars($('stat-refs'), j.refs.map(function (r) { return [r.ref || 'Vào thẳng / không rõ', r.n]; }), 'lượt khách');
+      bars($('stat-dev'), j.devices.map(function (r) { return [DEV_NAME[r.device] || r.device, r.n]; }), 'lượt khách');
+    }).catch(function (e) { $('stat-tiles').textContent = e.message; });
+  };
+  function drawDaily(series) {
+    var box = $('stat-chart'); box.textContent = '';
+    var max = Math.max.apply(null, series.map(function (d) { return d.views; }).concat([1]));
+    var nice = Math.pow(10, Math.floor(Math.log10(max))); var top = Math.ceil(max / nice) * nice;
+    if (top < 4) top = 4;
+    var tip = h('div', { class: 'vtip', hidden: true });
+    var plot = h('div', { class: 'vplot', role: 'img', 'aria-label': 'Biểu đồ lượt xem theo ngày, cao nhất ' + max + ' lượt' });
+    var grid = h('div', { class: 'vgrid', 'aria-hidden': 'true' });
+    [top, top / 2, 0].forEach(function (v) { grid.appendChild(h('div', null, h('span', { text: nf(Math.round(v)) }))); });
+    var cols = h('div', { class: 'vcols' });
+    var step = series.length > 31 ? 14 : series.length > 10 ? 5 : 1;
+    series.forEach(function (d, i) {
+      var bar = h('i'); bar.style.height = (d.views / top * 100) + '%';
+      var col = h('div', { class: 'vcol', tabindex: '0', 'aria-label': dmy(d.day) + ': ' + d.views + ' lượt xem, ' + d.visitors + ' khách' }, [bar,
+        h('span', { class: 'vx', text: (i % step === 0 || i === series.length - 1) ? dmy(d.day) : '' })]);
+      function show() {
+        tip.textContent = '';
+        tip.appendChild(h('b', { text: dmy(d.day) + '/' + d.day.slice(0, 4) }));
+        tip.appendChild(h('span', { text: nf(d.views) + ' lượt xem' }));
+        tip.appendChild(h('span', { text: nf(d.visitors) + ' khách' }));
+        tip.hidden = false;
+        var r = col.getBoundingClientRect(), pr = box.getBoundingClientRect();
+        tip.style.left = Math.min(Math.max(r.left - pr.left + r.width / 2, 60), pr.width - 60) + 'px';
+        col.classList.add('on');
+      }
+      function hide() { tip.hidden = true; col.classList.remove('on'); }
+      col.addEventListener('mouseenter', show); col.addEventListener('focus', show);
+      col.addEventListener('mouseleave', hide); col.addEventListener('blur', hide);
+      cols.appendChild(col);
+    });
+    plot.appendChild(grid); plot.appendChild(cols); box.appendChild(plot); box.appendChild(tip);
+  }
+  function bars(el, rows, unit) {
+    el.textContent = '';
+    if (!rows.length) { el.appendChild(h('p', { class: 'muted', text: 'Chưa có số liệu.' })); return; }
+    var max = Math.max.apply(null, rows.map(function (r) { return r[1]; }));
+    var total = rows.reduce(function (a, r) { return a + r[1]; }, 0);
+    el.appendChild(h('ul', { class: 'hbars' }, rows.map(function (r) {
+      var b = h('i'); b.style.width = Math.max(2, r[1] / max * 100) + '%';
+      return h('li', { title: nf(r[1]) + ' ' + unit }, [h('div', { class: 'hb-top' }, [h('span', { text: r[0] }), h('b', { text: nf(r[1]) + ' · ' + Math.round(r[1] / total * 100) + '%' })]), h('div', { class: 'hb-track' }, b)]);
+    })));
+  }
 
   /* ---------- Hội thoại trợ lý AI ---------- */
   var PAGE_NAME = { 'trang-chu': 'Trang chủ', 'dich-vu': 'Dịch vụ', 'cua-khau': 'Tình hình cửa khẩu', 'bang-gia': 'So sánh cước', 'tin-tuc': 'Tin tức', 'lien-he': 'Nhận báo giá', 'tra-cuu': 'Tra cứu vận đơn', 'tai-khoan': 'Tài khoản khách' };

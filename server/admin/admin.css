@@ -42,8 +42,8 @@ label.inline{align-self:center}
 .err{color:var(--bad);min-height:1.2em;margin:4px 0 0;font-size:.9rem}
 
 .top{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:10px 28px;padding:10px max(16px,3vw)}
-.tabs{display:flex;flex-wrap:wrap;gap:4px;flex:1}
-.tabs a{color:var(--ink);text-decoration:none;font-weight:500;padding:8px 12px;border-radius:6px}
+.tabs{display:flex;flex-wrap:wrap;gap:2px;flex:1}
+.tabs a{color:var(--ink);text-decoration:none;font-weight:500;padding:8px 10px;border-radius:6px;font-size:.95rem}
 .tabs a:hover{background:var(--bg)}
 .tabs a[aria-current=page]{background:var(--brown);color:#FFF}
 .badge{display:inline-block;min-width:20px;text-align:center;background:var(--rust);color:#fff;border-radius:10px;font-size:.75rem;padding:1px 6px;margin-left:4px}
@@ -160,6 +160,33 @@ details summary{cursor:pointer;font-weight:600}
 .cust .muted{font-size:.88rem}
 .locked{color:var(--bad);font-weight:600}
 .new-cust{margin-bottom:14px}
+.seg-days .btn[aria-pressed=true]{background:var(--brown);border-color:var(--brown);color:#fff}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:grid;gap:2px}
+.tile span{color:var(--muted);font-size:.84rem}
+.tile b{font-size:1.6rem;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink);line-height:1.2}
+.tile.hot{border-color:var(--rust);box-shadow:inset 0 3px 0 var(--rust)}
+.vchart{position:relative;margin-top:8px}
+.vplot{position:relative;height:220px;margin-left:40px;margin-bottom:22px}
+.vgrid{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none}
+.vgrid div{border-top:1px solid #EFE7DA;position:relative;height:0}
+.vgrid div:last-child{border-top-color:#CDBFA9}
+.vgrid span{position:absolute;right:calc(100% + 8px);top:-9px;font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.vcols{position:absolute;inset:0;display:flex;align-items:flex-end;gap:2px}
+.vcol{flex:1;height:100%;display:flex;align-items:flex-end;position:relative;cursor:default;outline:none}
+.vcol i{display:block;width:100%;max-width:28px;margin:0 auto;background:var(--rust);border-radius:4px 4px 0 0;min-height:0}
+.vcol.on i,.vcol:focus-visible i{background:var(--brown)}
+.vcol.on{background:rgba(180,80,26,.07)}
+.vx{position:absolute;top:calc(100% + 5px);left:50%;transform:translateX(-50%);font-size:.72rem;color:var(--muted);white-space:nowrap}
+.vtip{position:absolute;top:-6px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:6px;padding:6px 10px;font-size:.82rem;display:grid;gap:1px;pointer-events:none;z-index:3;white-space:nowrap}
+.vtip[hidden]{display:none}
+.stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+.hbars{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:10px}
+.hb-top{display:flex;justify-content:space-between;gap:10px;font-size:.9rem}
+.hb-top span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hb-top b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hb-track{height:8px;background:#F1EADF;border-radius:4px;margin-top:4px;overflow:hidden}
+.hb-track i{display:block;height:100%;background:var(--rust);border-radius:4px}
 .chat-admin{display:grid;grid-template-columns:minmax(260px,1fr) minmax(0,1.6fr);gap:16px;align-items:start}
 .chat-list{display:grid;gap:6px;max-height:75vh;overflow-y:auto}
 .chat-item{font:inherit;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer;display:grid;gap:3px}
@@ -175,7 +202,8 @@ details summary{cursor:pointer;font-weight:600}
 .cust>div:first-child{flex:1 1 420px;min-width:0}
 
 @media (max-width:760px){
-  .od,.chat-admin{grid-template-columns:minmax(0,1fr)}
+  .od,.chat-admin,.stat-grid{grid-template-columns:minmax(0,1fr)}
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
   #order-q,#cust-q{width:100%}
   .bulk{top:0}
   .lead,.grid2{grid-template-columns:minmax(0,1fr)}

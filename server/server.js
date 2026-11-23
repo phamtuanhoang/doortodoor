@@ -7,6 +7,7 @@
   - Trang quản trị tại /admin
   - Khách hàng, vận đơn, hành trình: customers.js
   - Trợ lý chat AI: chat.js (cần ANTHROPIC_API_KEY)
+  - Đo lượt xem website: stats.js
 
   Biến môi trường:
     DATABASE_URL       chuỗi kết nối Postgres (Railway tự cấp)
@@ -25,6 +26,7 @@ const DEFAULT_CONTENT = require('./default-content.json');
 const mountCustomers = require('./customers');
 const makeCaptcha = require('./captcha');
 const mountChat = require('./chat');
+const mountStats = require('./stats');
 
 const PORT = process.env.PORT || 3000;
 const SESSION_SECRET = process.env.SESSION_SECRET || '';
@@ -190,8 +192,15 @@ const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use((req, res, next) => {
+  // Bảo mật kết nối: luôn dùng HTTPS (Railway cấp chứng chỉ SSL, báo giao thức gốc qua X-Forwarded-Proto)
+  if (req.headers['x-forwarded-proto'] === 'http' && req.path !== '/healthz') {
+    return res.redirect(308, 'https://' + req.headers.host + req.originalUrl);
+  }
+  if (req.secure) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'same-origin');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   next();
 });
 
@@ -442,6 +451,9 @@ const customers = mountCustomers({ app, admin, pool, requireAdmin, rateLimit, AL
 /* ---------- Trợ lý chat AI (chat.js) ---------- */
 const chat = mountChat({ app, admin, pool, requireAdmin, rateLimit, publicCors });
 
+/* ---------- Đo lượt xem website (stats.js) ---------- */
+const stats = mountStats({ app, admin, pool, requireAdmin, rateLimit, publicCors, SESSION_SECRET });
+
 /* ---------- Trang quản trị ---------- */
 app.use('/admin', express.static(path.join(__dirname, 'admin'), {
   setHeaders: res => {
@@ -461,5 +473,6 @@ app.use((err, req, res, next) => {
 initDb()
   .then(() => customers.initTables())
   .then(() => chat.initTables())
+  .then(() => stats.initTables())
   .then(() => app.listen(PORT, () => console.log('doortodoor server chạy ở cổng', PORT)))
   .catch(e => { console.error('Không khởi tạo được cơ sở dữ liệu', e); process.exit(1); });

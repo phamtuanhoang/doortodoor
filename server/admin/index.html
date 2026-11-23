@@ -32,6 +32,7 @@
   <header class="top">
     <div class="brand"><span class="d2d">D<span>2</span>D</span><span class="brand-sub">Quản trị</span></div>
     <nav class="tabs" aria-label="Mục quản trị">
+      <a href="#thong-ke" data-tab="thong-ke">Thống kê</a>
       <a href="#van-don" data-tab="van-don">Vận đơn <b class="badge" id="badge-orders" hidden></b></a>
       <a href="#khach-tk" data-tab="khach-tk">Tài khoản khách</a>
       <a href="#khach-hang" data-tab="khach-hang">Yêu cầu báo giá <b class="badge" id="badge-leads" hidden></b></a>
@@ -67,6 +68,30 @@
         </table></div>
       </div>
       <div id="order-detail" hidden></div>
+    </section>
+
+    <section data-panel="thong-ke" hidden>
+      <div class="panel-head">
+        <div>
+          <h1>Thống kê website</h1>
+          <p class="muted" id="stat-note">Lượt xem doortodoor.com.vn, không dùng cookie, không lưu IP khách.</p>
+        </div>
+        <div class="actions seg-days" role="group" aria-label="Khoảng thời gian">
+          <button class="btn ghost small" type="button" data-days="7">7 ngày</button>
+          <button class="btn ghost small" type="button" data-days="30" aria-pressed="true">30 ngày</button>
+          <button class="btn ghost small" type="button" data-days="90">90 ngày</button>
+        </div>
+      </div>
+      <div id="stat-tiles" class="tiles"></div>
+      <div class="card">
+        <h2 id="stat-chart-title">Lượt xem theo ngày</h2>
+        <div id="stat-chart" class="vchart"></div>
+      </div>
+      <div class="stat-grid">
+        <div class="card"><h2>Mục được xem nhiều</h2><div id="stat-top"></div></div>
+        <div class="card"><h2>Khách đến từ đâu</h2><div id="stat-refs"></div></div>
+        <div class="card"><h2>Thiết bị</h2><div id="stat-dev"></div></div>
+      </div>
     </section>
 
     <section data-panel="hoi-thoai" hidden>
