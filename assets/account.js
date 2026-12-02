@@ -233,7 +233,7 @@
     function draw(scroll) {
       var q = fold(query.trim());
       var found = q ? all.filter(function (o) { return fold([o.waybill, o.order_code, o.item_name, o.brand, o.note].join(' ')).indexOf(q) >= 0; }) : all;
-      mount(chips, [['open', 'Đang vận chuyển'], ['delivered', 'Đã nhận'], ['all', 'Tất cả']].map(function (f) {
+      mount(chips, [['open', 'Đang vận chuyển'], ['delivered', 'Đã nhận'], ['unpaid', 'Chưa thanh toán'], ['all', 'Tất cả']].map(function (f) {
         var n = found.filter(function (o) { return match(o, f[0]); }).length;
         return h('button', { type: 'button', class: 'fchip', 'aria-pressed': String(filter === f[0]), text: f[1] + ' (' + n + ')', onclick: function () { filter = f[0]; page = 1; draw(); } });
       }));
@@ -264,7 +264,11 @@
         h('button', { type: 'button', class: 'pg pg-step', disabled: page === 1, text: '‹ Trước', onclick: function () { go(page - 1); } })
       ].concat(nums, [h('button', { type: 'button', class: 'pg pg-step', disabled: page === pages, text: 'Sau ›', onclick: function () { go(page + 1); } })]))];
     }
-    function match(o, f) { return f === 'all' || (f === 'delivered' ? o.status === 'delivered' : o.status !== 'delivered' && o.status !== 'cancelled'); }
+    function match(o, f) {
+      if (f === 'all') return true;
+      if (f === 'unpaid') return o.payment_status !== 'paid' && o.status !== 'cancelled';
+      return f === 'delivered' ? o.status === 'delivered' : o.status !== 'delivered' && o.status !== 'cancelled';
+    }
     api('GET', '/api/customer/orders').then(function (r) { all = r.items; if (!all.some(function (o) { return match(o, filter); }) && all.length) filter = 'all'; draw(); })
       .catch(function (e) { if (e.status === 401) return render(); mount(box, h('p', { class: 'form-msg bad', text: e.message })); });
     api('GET', '/api/customer/me').then(function (c) { me = c; who.firstChild.textContent = whoText(c); }).catch(function () {});
@@ -286,7 +290,7 @@
   }
   function listTable(rows) {
     return h('div', { class: 'olist-box' }, h('table', { class: 'olist' }, [
-      h('thead', null, h('tr', null, ['Mã vận đơn', 'Mã đơn hàng', 'Tên hàng', 'Kiện', 'Trạng thái', 'Ngày tạo'].map(function (t) { return h('th', { scope: 'col', text: t }); }))),
+      h('thead', null, h('tr', null, ['Mã vận đơn', 'Mã đơn hàng', 'Tên hàng', 'Kiện', 'Trạng thái', 'Thanh toán', 'Ngày tạo'].map(function (t) { return h('th', { scope: 'col', text: t }); }))),
       h('tbody', null, rows.map(function (o) {
         var href = '#tai-khoan/don/' + o.waybill;
         var tr = h('tr', null, [
@@ -295,6 +299,7 @@
           h('td', { class: 'c-item', text: o.item_name + (o.brand ? ' · ' + o.brand : '') }),
           h('td', { class: 'c-pk num', 'data-l': 'Kiện', text: String(o.packages) }),
           h('td', { class: 'c-st' }, badge(o.status)),
+          h('td', { class: 'c-pay' }, payBadge(o)),
           h('td', { class: 'c-date num', text: fmtDay(o.created_at) })
         ]);
         tr.addEventListener('click', function (e) { if (e.target.tagName !== 'A') location.hash = href; });
@@ -313,8 +318,13 @@
       h('b', { class: 'oc-item', text: o.item_name + (o.brand ? ' · ' + o.brand : '') }),
       h('span', { class: 'oc-meta', text: 'Mã đơn ' + o.order_code + ' · ' + meta }),
       bar,
-      h('span', { class: 'oc-time', text: 'Cập nhật ' + fmtTime(o.updated_at) })
+      h('div', { class: 'oc-foot' }, [h('span', { class: 'oc-time', text: 'Cập nhật ' + fmtTime(o.updated_at) }), payBadge(o)])
     ]);
+  }
+  function payBadge(o) {
+    if (o.status === 'cancelled') return null;
+    var paid = o.payment_status === 'paid';
+    return h('span', { class: 'pay ' + (paid ? 'pay-paid' : 'pay-unpaid'), text: paid ? 'Đã thanh toán' : 'Chưa thanh toán' });
   }
   function logout() { store.set(null); me = null; updateNav(); if (location.hash === '#tai-khoan') render(); else location.hash = '#tai-khoan'; }
 
@@ -452,14 +462,15 @@
       fresh ? h('div', { class: 'notice ok' }, [h('b', { text: 'Đã tạo vận đơn.' }), ' Ghi mã ', h('b', { class: 'mono', text: o.waybill }), ' lên từng kiện hàng (hoặc gửi mã cho nhà cung cấp ghi giúp) để kho Bằng Tường nhận đúng hàng của bạn.']) : null,
       h('div', { class: 'od-grid' }, [
         h('article', { class: 'ticket' }, [
-          h('div', { class: 'wb-head' }, [h('span', { class: 'd2d small' }, ['D', h('span', { text: '2' }), 'D']), badge(o.status)]),
+          h('div', { class: 'wb-head' }, [h('span', { class: 'd2d small' }, ['D', h('span', { text: '2' }), 'D']), h('span', { class: 'wb-badges' }, [badge(o.status), payBadge(o)])]),
           h('div', { class: 'ticket-no' }, [h('span', { class: 'eyebrow', text: 'Mã vận đơn' }), h('b', { class: 'mono', text: o.waybill }), copyBtn]),
           h('dl', { class: 'wb-grid' }, [
             dli('Mã đơn hàng', o.order_code), dli('Số kiện', o.packages + ' kiện'),
             dli('Tên hàng', o.item_name), dli('Nhãn hiệu', o.brand || 'Không ghi'),
             dli('Trọng lượng', kg || 'Chưa có'), dli('Số khối', m3 || 'Chưa có'),
             o.note ? dli('Ghi chú', o.note, true) : null,
-            dli('Ngày tạo', fmtTime(o.created_at)), o.received_at ? dli('Ngày nhận hàng', fmtTime(o.received_at)) : dli('Cập nhật', fmtTime(o.updated_at))
+            dli('Ngày tạo', fmtTime(o.created_at)), o.received_at ? dli('Ngày nhận hàng', fmtTime(o.received_at)) : dli('Cập nhật', fmtTime(o.updated_at)),
+            o.status !== 'cancelled' ? dli('Thanh toán', o.payment_status === 'paid' ? 'Đã thanh toán' + (o.paid_at ? ' · ' + fmtTime(o.paid_at) : '') : 'Chưa thanh toán', true) : null
           ]),
           h('div', { class: 'wb-foot', 'aria-hidden': 'true' }, [h('span', { class: 'barcode' }), h('span', { class: 'wb-code', text: 'DOORTODOOR.COM.VN' })])
         ]),

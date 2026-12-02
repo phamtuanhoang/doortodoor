@@ -24,6 +24,7 @@ const STATUSES = [
 const STATUS_KEYS = STATUSES.map(s => s[0]);
 const STAFF_STATUSES = STATUS_KEYS.filter(s => s !== 'created');
 const CONFIRMABLE = ['at_hn'];
+const PAY = ['unpaid', 'paid'];
 // Các bước cũ (bản 8 bước) được gộp vào 4 bước khi máy chủ khởi động
 const LEGACY = { cn_export: 'received_cn', vn_customs: 'received_cn', in_transit: 'received_cn', delivering: 'at_hn' };
 const TOKEN_DAYS = 30;
@@ -80,6 +81,10 @@ module.exports = function mountCustomers({ app, admin, pool, requireAdmin, rateL
     await pool.query('ALTER TABLE customers ADD COLUMN IF NOT EXISTS username TEXT UNIQUE');
     await pool.query('ALTER TABLE customers ALTER COLUMN phone DROP NOT NULL');
     await pool.query('ALTER TABLE customers ADD COLUMN IF NOT EXISTS email TEXT UNIQUE');
+    // Thanh toán: nhân viên đánh dấu, khách chỉ xem
+    await pool.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT 'unpaid'`);
+    await pool.query('ALTER TABLE orders ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ');
+    await pool.query('ALTER TABLE orders ADD COLUMN IF NOT EXISTS paid_by TEXT');
     for (const [from, to] of Object.entries(LEGACY)) {
       await pool.query('UPDATE orders SET status = $2 WHERE status = $1', [from, to]);
       await pool.query('UPDATE order_events SET status = $2 WHERE status = $1', [from, to]);
@@ -178,7 +183,8 @@ module.exports = function mountCustomers({ app, admin, pool, requireAdmin, rateL
     return {
       waybill: o.waybill, order_code: o.order_code, packages: o.packages, volume: num(o.volume), weight: num(o.weight),
       item_name: o.item_name, brand: o.brand, note: o.note, measured_volume: num(o.measured_volume), measured_weight: num(o.measured_weight),
-      status: o.status, created_at: o.created_at, updated_at: o.updated_at, received_at: o.received_at
+      status: o.status, created_at: o.created_at, updated_at: o.updated_at, received_at: o.received_at,
+      payment_status: o.payment_status, paid_at: o.paid_at
     };
   }
   const publicEvent = e => ({ status: e.status, note: e.note, created_at: e.created_at, by_customer: e.created_by.startsWith('khách') });
@@ -383,6 +389,7 @@ module.exports = function mountCustomers({ app, admin, pool, requireAdmin, rateL
       const where = [], params = [];
       if (st) { params.push(st); where.push(`o.status = $${params.length}`); }
       else if (req.query.status === 'open') where.push("o.status NOT IN ('delivered','cancelled')");
+      if (PAY.includes(req.query.pay)) { params.push(req.query.pay); where.push(`o.payment_status = $${params.length}`); }
       if (q) {
         params.push('%' + q.replace(/[%_\\]/g, '\\$&') + '%');
         const p = `$${params.length}`;
@@ -393,7 +400,8 @@ module.exports = function mountCustomers({ app, admin, pool, requireAdmin, rateL
          FROM orders o JOIN customers c ON c.id = o.customer_id
          ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY o.updated_at DESC LIMIT 300`, params);
       const counts = await pool.query('SELECT status, count(*)::int AS n FROM orders GROUP BY status');
-      res.json({ items: rows, counts: Object.fromEntries(counts.rows.map(r => [r.status, r.n])) });
+      const unpaid = await pool.query("SELECT count(*)::int AS n FROM orders WHERE payment_status = 'unpaid' AND status <> 'cancelled'");
+      res.json({ items: rows, counts: Object.fromEntries(counts.rows.map(r => [r.status, r.n])), unpaid: unpaid.rows[0].n });
     } catch (e) { next(e); }
   });
   async function adminOrder(id) {
@@ -443,6 +451,35 @@ module.exports = function mountCustomers({ app, admin, pool, requireAdmin, rateL
       res.json({ ok: true, updated: r.rowCount });
     } catch (e) { await client.query('ROLLBACK').catch(() => {}); next(e); }
     finally { client.release(); }
+  });
+  async function setPayment(ids, status, who, client) {
+    const r = await (client || pool).query(
+      `UPDATE orders SET payment_status = $2,
+         paid_at = CASE WHEN $2 = 'paid' THEN COALESCE(paid_at, now()) ELSE NULL END,
+         paid_by = CASE WHEN $2 = 'paid' THEN COALESCE(paid_by, $3) ELSE NULL END,
+         updated_at = now()
+       WHERE id = ANY($1::int[]) AND payment_status IS DISTINCT FROM $2 RETURNING id`, [ids, status, who]);
+    return r.rowCount;
+  }
+  admin.post('/orders/:id/payment', requireAdmin, aj, async (req, res, next) => {
+    try {
+      const st = (req.body || {}).status;
+      if (!PAY.includes(st)) return res.status(400).json({ error: 'Trạng thái thanh toán không hợp lệ.' });
+      const id = Number(req.params.id);
+      const { rows } = await pool.query('SELECT id FROM orders WHERE id = $1', [id]);
+      if (!rows[0]) return res.status(404).json({ error: 'Không tìm thấy đơn.' });
+      await setPayment([id], st, req.admin.u);
+      res.json({ ok: true });
+    } catch (e) { next(e); }
+  });
+  admin.post('/orders-bulk/payment', requireAdmin, aj, async (req, res, next) => {
+    try {
+      const b = req.body || {};
+      const ids = Array.isArray(b.ids) ? [...new Set(b.ids.map(Number).filter(Number.isInteger))] : [];
+      if (!ids.length || ids.length > 300) return res.status(400).json({ error: 'Chọn từ 1 đến 300 đơn.' });
+      if (!PAY.includes(b.status)) return res.status(400).json({ error: 'Trạng thái thanh toán không hợp lệ.' });
+      res.json({ ok: true, updated: await setPayment(ids, b.status, req.admin.u) });
+    } catch (e) { next(e); }
   });
   admin.delete('/orders/:id/events/:eid', requireAdmin, async (req, res, next) => {
     try {
@@ -543,6 +580,7 @@ module.exports = function mountCustomers({ app, admin, pool, requireAdmin, rateL
         await client.query('INSERT INTO order_events (order_id, status, note, created_by) VALUES ($1, $2, $3, $4)',
           [row.id, st, str(b.status_note, 1000) || null, req.admin.u]);
       }
+      if (b.payment_status === 'paid') await setPayment([row.id], 'paid', req.admin.u, client);
       await client.query('COMMIT');
       res.status(201).json({ ok: true, id: row.id, waybill: row.waybill });
     } catch (e) { await client.query('ROLLBACK').catch(() => {}); next(e); }

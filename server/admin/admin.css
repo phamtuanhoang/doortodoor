@@ -133,6 +133,15 @@ details summary{cursor:pointer;font-weight:600}
 .ost-at_hn,.ost-delivering{background:var(--rust);color:#fff}
 .ost-delivered{background:var(--good);color:#fff}
 .ost-cancelled{background:none;border:1px solid var(--line);color:var(--muted)}
+.pay{display:inline-flex;align-items:center;gap:5px;font-size:.78rem;font-weight:600;border-radius:12px;padding:2px 9px;white-space:nowrap}
+.pay::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.pay-unpaid{background:#FDECEA;color:#A12A1C}
+.pay-paid{background:#E5F3EA;color:#1C6B3E}
+.chip-pay[aria-pressed=true]{background:#A12A1C;border-color:#A12A1C;color:#fff}
+.bulk-pay{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex-basis:100%;padding-top:8px;border-top:1px solid rgba(255,255,255,.2)}
+.pay-box{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;border:1px solid #F3C6C0;background:#FFF6F5;border-radius:8px;padding:12px 14px}
+.pay-box.is-paid{border-color:#BFE0CB;background:#F3FAF5}
+.pay-box>div{display:grid;gap:4px;justify-items:start}
 .counts button.chip{cursor:pointer;font:inherit;font-size:.82rem;font-weight:600}
 .counts button.chip[aria-pressed=true]{background:var(--brown);color:#fff;border-color:var(--brown)}
 .bulk{position:sticky;top:64px;z-index:4;background:var(--brown);color:#fff;border-radius:8px;padding:12px 14px;margin-bottom:12px;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}

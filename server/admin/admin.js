@@ -394,7 +394,9 @@
     return sel;
   }
 
-  var oFilter = 'open', selected = {};
+  var oFilter = 'open', selected = {}, payFilter = '';
+  function pay(st) { return h('span', { class: 'pay pay-' + (st || 'unpaid'), text: st === 'paid' ? 'Đã thanh toán' : 'Chưa thanh toán' }); }
+  $('pay-filter').addEventListener('change', function () { payFilter = this.value; loadOrders(); });
   var fsel = $('order-filter');
   [['open', 'Đang xử lý'], ['', 'Tất cả']].concat(OST).forEach(function (s) { fsel.appendChild(h('option', { value: s[0], text: s[1] })); });
   fsel.value = oFilter;
@@ -410,6 +412,7 @@
     var tb = $('orders');
     var q = [];
     if (oFilter) q.push('status=' + encodeURIComponent(oFilter));
+    if (payFilter) q.push('pay=' + payFilter);
     if ($('order-q').value.trim()) q.push('q=' + encodeURIComponent($('order-q').value.trim()));
     api('GET', '/api/admin/orders' + (q.length ? '?' + q.join('&') : '')).then(function (j) {
       var c = $('order-counts'); c.textContent = '';
@@ -417,9 +420,14 @@
         var n = j.counts[s[0]] || 0; if (!n && s[0] === 'cancelled') return;
         c.appendChild(h('button', { type: 'button', class: 'chip', 'aria-pressed': String(oFilter === s[0]), text: s[1] + ': ' + n, onclick: function () { oFilter = oFilter === s[0] ? 'open' : s[0]; fsel.value = oFilter; loadOrders(); } }));
       });
+      c.appendChild(h('button', { type: 'button', class: 'chip chip-pay', 'aria-pressed': String(payFilter === 'unpaid'), text: 'Chưa thanh toán: ' + j.unpaid, onclick: function () {
+        payFilter = payFilter === 'unpaid' ? '' : 'unpaid'; $('pay-filter').value = payFilter;
+        if (payFilter) { oFilter = ''; fsel.value = ''; }
+        loadOrders();
+      } }));
       selected = {}; $('ck-all').checked = false; drawBulk();
       tb.textContent = '';
-      if (!j.items.length) { tb.appendChild(h('tr', null, h('td', { colspan: '7', class: 'muted', text: 'Không có vận đơn nào khớp.' }))); return; }
+      if (!j.items.length) { tb.appendChild(h('tr', null, h('td', { colspan: '8', class: 'muted', text: 'Không có vận đơn nào khớp.' }))); return; }
       j.items.forEach(function (o) {
         var ck = h('input', { type: 'checkbox', 'aria-label': 'Chọn ' + o.waybill });
         var tr = h('tr', null, [
@@ -429,6 +437,7 @@
           h('td', null, [o.item_name, o.brand ? h('small', { text: o.brand }) : null]),
           h('td', { text: [o.packages + ' kiện', nfmt(o.measured_weight != null ? o.measured_weight : o.weight, 'kg'), nfmt(o.measured_volume != null ? o.measured_volume : o.volume, 'm³')].filter(Boolean).join(' · ') }),
           h('td', null, ost(o.status)),
+          h('td', null, pay(o.payment_status)),
           h('td', null, h('small', { text: fmtTime(o.updated_at) }))
         ]);
         ck.addEventListener('click', function (e) { e.stopPropagation(); });
@@ -436,7 +445,7 @@
         tr.addEventListener('click', function () { location.hash = '#van-don/' + o.id; });
         tb.appendChild(tr);
       });
-    }).catch(function (e) { tb.textContent = ''; tb.appendChild(h('tr', null, h('td', { colspan: '7', text: e.message }))); });
+    }).catch(function (e) { tb.textContent = ''; tb.appendChild(h('tr', null, h('td', { colspan: '8', text: e.message }))); });
   }
   $('ck-all').addEventListener('change', function () {
     var on = this.checked;
@@ -454,8 +463,17 @@
       busy(go, api('POST', '/api/admin/orders-bulk/events', { ids: ids.map(Number), status: sel.value, note: note.value })
         .then(function (j) { toast('Đã cập nhật ' + j.updated + ' đơn.'); loadOrders(); refreshBadges(); }).catch(function (e) { toast(e.message, true); }));
     });
+    function payBtn(st, label) {
+      var b = h('button', { class: 'btn ghost', type: 'button', text: label });
+      b.addEventListener('click', function () {
+        busy(b, api('POST', '/api/admin/orders-bulk/payment', { ids: ids.map(Number), status: st })
+          .then(function (j) { toast('Đã đánh dấu ' + j.updated + ' đơn ' + (st === 'paid' ? 'đã thanh toán' : 'chưa thanh toán') + '.'); loadOrders(); }).catch(function (e) { toast(e.message, true); }));
+      });
+      return b;
+    }
     bar.appendChild(h('b', { text: 'Đã chọn ' + ids.length + ' đơn' }));
     [sel, note, go, h('button', { class: 'btn ghost', type: 'button', text: 'Bỏ chọn', onclick: function () { $('ck-all').checked = false; $('ck-all').dispatchEvent(new Event('change')); } })].forEach(function (x) { bar.appendChild(x); });
+    bar.appendChild(h('div', { class: 'bulk-pay' }, [h('span', { text: 'Thanh toán:' }), payBtn('paid', 'Đã thanh toán'), payBtn('unpaid', 'Chưa thanh toán')]));
   }
 
   function orderDetail(id) {
@@ -515,9 +533,22 @@
         h('dt', { text: 'Ngày tạo' }), h('dd', { text: fmtTime(o.created_at) }),
         o.received_at ? h('dt', { text: 'Khách nhận hàng' }) : null, o.received_at ? h('dd', { text: fmtTime(o.received_at) }) : null
       ]);
-      box.appendChild(h('div', { class: 'panel-head' }, [h('div', null, [back, h('h1', { class: 'wb-big', text: o.waybill }), h('p', { class: 'muted' }, [ost(o.status)])])]));
+      var paid = o.payment_status === 'paid';
+      var payToggle = h('button', { class: 'btn small ' + (paid ? 'ghost' : 'primary'), type: 'button', text: paid ? 'Chuyển về chưa thanh toán' : 'Đánh dấu đã thanh toán' });
+      payToggle.addEventListener('click', function () {
+        if (paid && payToggle.dataset.sure !== '1') { payToggle.dataset.sure = '1'; payToggle.textContent = 'Bấm lần nữa để chuyển'; return; }
+        busy(payToggle, api('POST', '/api/admin/orders/' + o.id + '/payment', { status: paid ? 'unpaid' : 'paid' })
+          .then(function () { toast(paid ? 'Đã chuyển về chưa thanh toán.' : 'Đã đánh dấu đã thanh toán.'); orderDetail(o.id); }).catch(function (e) { toast(e.message, true); }));
+      });
+      var payBox = h('div', { class: 'pay-box' + (paid ? ' is-paid' : '') }, [
+        h('div', null, [h('span', { class: 'muted', text: 'Thanh toán' }), pay(o.payment_status),
+          paid && o.paid_at ? h('small', { class: 'muted', text: 'Ghi nhận ' + fmtTime(o.paid_at) + (o.paid_by ? ' · ' + o.paid_by : '') }) : null]),
+        payToggle
+      ]);
+      box.appendChild(h('div', { class: 'panel-head' }, [h('div', null, [back, h('h1', { class: 'wb-big', text: o.waybill }), h('p', { class: 'muted' }, [ost(o.status), ' ', pay(o.payment_status)])])]));
       box.appendChild(h('div', { class: 'od' }, [
         h('div', { class: 'card' }, [
+          payBox,
           h('h2', { text: 'Khách hàng' }),
           h('p', null, [h('b', { text: o.customer_name }), ' · ', o.real_phone ? h('a', { href: 'tel:' + o.real_phone, text: o.real_phone }) : 'tài khoản ' + o.phone, o.customer_company ? ' · ' + o.customer_company : '']),
           h('h2', { text: 'Thông tin đơn' }), info,
@@ -583,6 +614,7 @@
       note: h('input', { id: ids.note, maxlength: '1000' }), date: h('input', { id: ids.date, type: 'date' })
     };
     var st = h('select', { id: ids.st }, OST.filter(function (s) { return s[0] !== 'cancelled'; }).map(function (s) { return h('option', { value: s[0], text: s[1] }); }));
+    var payId = nextId(), paySel = h('select', { id: payId }, [h('option', { value: 'unpaid', text: 'Chưa thanh toán' }), h('option', { value: 'paid', text: 'Đã thanh toán' })]);
     // Mã vận đơn hiện sẵn, đổi theo ngày tạo
     var wbCode = '', wbOut = h('b', { class: 'wb-big', text: 'Đang tạo mã…' });
     var wbCopy = h('button', { class: 'btn ghost small', type: 'button', text: 'Sao chép' });
@@ -600,7 +632,7 @@
     loadCode();
     var save = h('button', { class: 'btn primary small', type: 'button', text: 'Tạo vận đơn' });
     save.addEventListener('click', function () {
-      var body = { customer_id: c.id, status: st.value, waybill: wbCode || undefined };
+      var body = { customer_id: c.id, status: st.value, waybill: wbCode || undefined, payment_status: paySel.value };
       Object.keys(inp).forEach(function (k) { body[k] = inp[k].value.trim(); });
       body.packages = parseInt(body.packages, 10);
       if (!body.date) delete body.date;
@@ -614,7 +646,7 @@
       h('div', { class: 'row' }, [fld(ids.item, 'Tên hàng *', inp.item_name), fld(ids.brand, 'Nhãn hiệu', inp.brand)]),
       h('div', { class: 'row' }, [fld(ids.kg, 'Số kg', inp.weight), fld(ids.m3, 'Số khối (m³)', inp.volume)]),
       fld(ids.note, 'Ghi chú', inp.note),
-      h('div', { class: 'row' }, [fld(ids.st, 'Trạng thái', st), fld(ids.date, 'Ngày tạo (để trống = hôm nay)', inp.date)]),
+      h('div', { class: 'row' }, [fld(ids.st, 'Trạng thái', st), fld(payId, 'Thanh toán', paySel), fld(ids.date, 'Ngày tạo (để trống = hôm nay)', inp.date)]),
       h('div', { class: 'actions' }, [save, h('button', { class: 'btn ghost small', type: 'button', text: 'Đóng', onclick: function () { out.textContent = ''; } })])
     ]));
     inp.order_code.focus();

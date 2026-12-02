@@ -331,6 +331,12 @@ input:focus,select:focus,textarea:focus{border-color:var(--rust-fill);outline:no
 .pg[aria-current=page]{background:var(--rust-fill);border-color:var(--rust-fill);color:var(--on-rust)}
 .pg[disabled]{opacity:.45;cursor:default}
 .pg-gap{color:var(--muted);padding:0 2px}
+.pay{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.pay::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.pay-unpaid{background:color-mix(in srgb,var(--bad) 13%,transparent);color:var(--bad)}
+.pay-paid{background:color-mix(in srgb,var(--good) 15%,transparent);color:var(--good)}
+.oc-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.wb-badges{display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .empty-box{grid-column:1/-1;background:var(--card);border:1.5px dashed var(--line);border-radius:6px;padding:32px;display:grid;gap:12px;justify-items:start;max-width:620px}
 .order-form{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}
 .order-form .wide,.order-form .form-sec{grid-column:1/-1}
@@ -407,6 +413,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--rust-fill);outline:no
   .olist .c-code{grid-column:1/-1}
   .olist .c-code::before,.olist .c-pk::before{content:attr(data-l) " ";font-family:var(--body)}
   .olist .c-pk{grid-column:1;font-size:.86rem}.olist .c-date{grid-column:2;justify-self:end;font-size:.86rem}
+  .olist .c-pay{grid-column:1/-1}
+  .olist tr{grid-auto-flow:row dense}
   .pager{justify-content:center}
   .pg-step{flex:1}
 }

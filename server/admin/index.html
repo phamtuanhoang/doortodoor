@@ -57,13 +57,15 @@
             <input id="order-q" type="search" placeholder="Mã vận đơn, mã đơn, SĐT, tên khách…">
             <label class="sr" for="order-filter">Lọc trạng thái</label>
             <select id="order-filter"></select>
+            <label class="sr" for="pay-filter">Lọc thanh toán</label>
+            <select id="pay-filter"><option value="">Mọi thanh toán</option><option value="unpaid">Chưa thanh toán</option><option value="paid">Đã thanh toán</option></select>
             <button class="btn ghost" type="submit">Tìm</button>
           </form>
         </div>
         <div id="order-counts" class="counts"></div>
         <div id="bulk-bar" class="bulk" hidden></div>
         <div class="table-wrap"><table class="otable">
-          <thead><tr><th class="ck"><input type="checkbox" id="ck-all" aria-label="Chọn tất cả"></th><th>Mã vận đơn</th><th>Khách</th><th>Hàng</th><th>Kiện · kg · m³</th><th>Trạng thái</th><th>Cập nhật</th></tr></thead>
+          <thead><tr><th class="ck"><input type="checkbox" id="ck-all" aria-label="Chọn tất cả"></th><th>Mã vận đơn</th><th>Khách</th><th>Hàng</th><th>Kiện · kg · m³</th><th>Trạng thái</th><th>Thanh toán</th><th>Cập nhật</th></tr></thead>
           <tbody id="orders"></tbody>
         </table></div>
       </div>
