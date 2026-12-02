@@ -583,17 +583,33 @@
       note: h('input', { id: ids.note, maxlength: '1000' }), date: h('input', { id: ids.date, type: 'date' })
     };
     var st = h('select', { id: ids.st }, OST.filter(function (s) { return s[0] !== 'cancelled'; }).map(function (s) { return h('option', { value: s[0], text: s[1] }); }));
+    // Mã vận đơn hiện sẵn, đổi theo ngày tạo
+    var wbCode = '', wbOut = h('b', { class: 'wb-big', text: 'Đang tạo mã…' });
+    var wbCopy = h('button', { class: 'btn ghost small', type: 'button', text: 'Sao chép' });
+    var wbNew = h('button', { class: 'btn ghost small', type: 'button', text: 'Tạo mã khác' });
+    function loadCode() {
+      return api('GET', '/api/admin/waybill-code' + (inp.date.value ? '?date=' + inp.date.value : '')).then(function (r) { wbCode = r.waybill; wbOut.textContent = wbCode; })
+        .catch(function () { wbCode = ''; wbOut.textContent = 'Hệ thống sẽ cấp mã khi bấm Tạo vận đơn'; });
+    }
+    wbNew.addEventListener('click', loadCode);
+    inp.date.addEventListener('change', loadCode);
+    wbCopy.addEventListener('click', function () {
+      if (!wbCode) return;
+      try { navigator.clipboard.writeText(wbCode).then(function () { wbCopy.textContent = 'Đã sao chép'; setTimeout(function () { wbCopy.textContent = 'Sao chép'; }, 1800); }); } catch (e) {}
+    });
+    loadCode();
     var save = h('button', { class: 'btn primary small', type: 'button', text: 'Tạo vận đơn' });
     save.addEventListener('click', function () {
-      var body = { customer_id: c.id, status: st.value };
+      var body = { customer_id: c.id, status: st.value, waybill: wbCode || undefined };
       Object.keys(inp).forEach(function (k) { body[k] = inp[k].value.trim(); });
       body.packages = parseInt(body.packages, 10);
       if (!body.date) delete body.date;
-      busy(save, api('POST', '/api/admin/orders', body).then(function (r) { toast('Đã tạo vận đơn ' + r.waybill + '.'); loaders['khach-tk'](); }).catch(function (er) { toast(er.message, true); }));
+      busy(save, api('POST', '/api/admin/orders', body).then(function (r) { toast('Đã tạo vận đơn ' + r.waybill + (body.waybill && r.waybill !== body.waybill ? ' (mã cũ đã trùng nên hệ thống cấp mã mới)' : '') + '.'); loaders['khach-tk'](); }).catch(function (er) { toast(er.message, true); }));
     });
     function fld(id, label, el) { return h('div', { class: 'fld' }, [h('label', { for: id, text: label }), el]); }
     out.appendChild(h('div', { class: 'add-ev' }, [
       h('h3', { text: 'Tạo vận đơn cho ' + c.name }),
+      h('div', { class: 'wb-propose' }, [h('span', { class: 'muted', text: 'Mã vận đơn' }), wbOut, h('div', { class: 'actions' }, [wbCopy, wbNew])]),
       h('div', { class: 'row' }, [fld(ids.code, 'Mã đơn hàng *', inp.order_code), fld(ids.pk, 'Số kiện *', inp.packages)]),
       h('div', { class: 'row' }, [fld(ids.item, 'Tên hàng *', inp.item_name), fld(ids.brand, 'Nhãn hiệu', inp.brand)]),
       h('div', { class: 'row' }, [fld(ids.kg, 'Số kg', inp.weight), fld(ids.m3, 'Số khối (m³)', inp.volume)]),

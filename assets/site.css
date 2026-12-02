@@ -334,6 +334,12 @@ input:focus,select:focus,textarea:focus{border-color:var(--rust-fill);outline:no
 .empty-box{grid-column:1/-1;background:var(--card);border:1.5px dashed var(--line);border-radius:6px;padding:32px;display:grid;gap:12px;justify-items:start;max-width:620px}
 .order-form{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}
 .order-form .wide,.order-form .form-sec{grid-column:1/-1}
+.wbx{border:1.5px dashed var(--rust-fill);border-radius:6px;padding:14px 16px;display:grid;gap:6px;background:color-mix(in srgb,var(--gold) 8%,var(--card))}
+.wbx-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}
+.wbx-code{font-size:clamp(1.3rem,4.5vw,1.7rem);font-weight:500;color:var(--logo);letter-spacing:.04em;user-select:all;overflow-wrap:anywhere}
+.wbx-btns{display:flex;gap:8px;flex-wrap:wrap}
+.btn-sm{padding:8px 14px;font-size:.92rem;min-height:40px}
+.wbx .hint{margin:0}
 .back{display:inline-block;font-weight:600;text-decoration:none;margin-bottom:16px}
 .notice{border-radius:6px;padding:14px 18px;margin-bottom:20px;border:1px solid var(--line);background:var(--card)}
 .notice.ok{border-color:var(--good);border-left-width:5px}

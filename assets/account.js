@@ -333,7 +333,9 @@
     inp.note.value = o.note || '';
     var msg = msgEl();
     var btn = h('button', { class: 'btn btn-main', type: 'submit', text: existing ? 'Lưu thay đổi' : 'Tạo vận đơn' });
+    var wb = existing ? null : waybillBox();
     var form = h('form', { class: 'acct-card order-form', novalidate: true }, [
+      wb ? wb.el : null,
       h('div', { class: 'form-sec' }, h('span', { class: 'eyebrow', text: 'Thông tin đơn hàng' })),
       field('o-code', 'Mã đơn hàng', inp.order_code, null, true),
       field('o-pk', 'Số kiện', inp.packages, null, true),
@@ -353,16 +355,46 @@
       if (!body.item_name) return say(msg, 'Vui lòng nhập tên hàng.'), inp.item_name.focus();
       body.packages = parseInt(body.packages, 10);
       var p = existing ? api('PATCH', '/api/customer/orders/' + o.waybill, body).then(function () { return o.waybill; })
-        : api('POST', '/api/customer/orders', body).then(function (r) { return r.order.waybill; });
-      busy(btn, p.then(function (wb) { justCreated = existing ? null : wb; location.hash = '#tai-khoan/don/' + wb; }).catch(function (err) { say(msg, err.message); }), 'Đang lưu…');
+        : api('POST', '/api/customer/orders', (body.waybill = wb.value(), body)).then(function (r) { codeChanged = !!body.waybill && r.order.waybill !== body.waybill ? body.waybill : null; return r.order.waybill; });
+      busy(btn, p.then(function (code) { justCreated = existing ? null : code; location.hash = '#tai-khoan/don/' + code; }).catch(function (err) { say(msg, err.message); }), 'Đang lưu…');
     });
     return [head(existing ? 'Vận đơn ' + o.waybill : 'Đơn hàng của tôi', existing ? 'Sửa vận đơn' : 'Tạo vận đơn mới',
-      existing ? 'Bạn sửa được cho tới khi kho Bằng Tường nhận hàng.' : 'Điền thông tin lô hàng. Sau khi tạo, bạn nhận mã vận đơn để ghi lên kiện hàng.'),
+      existing ? 'Bạn sửa được cho tới khi kho Bằng Tường nhận hàng.' : 'Mã vận đơn đã có sẵn bên dưới: bạn có thể gửi trước cho nhà cung cấp ghi lên kiện hàng, rồi điền thông tin lô hàng.'),
       h('section', { class: 'sec acct' }, h('div', { class: 'wrap narrow' }, form))];
   }
 
+  /* ---------- Mã vận đơn hiện sẵn trong form tạo đơn ---------- */
+  function waybillBox() {
+    var code = '';
+    var out = h('b', { class: 'wbx-code mono', 'aria-live': 'polite', text: 'Đang tạo mã…' });
+    var copy = h('button', { class: 'btn btn-line btn-sm', type: 'button', text: 'Sao chép', disabled: true });
+    var again = h('button', { class: 'btn btn-line btn-sm', type: 'button', text: 'Tạo mã khác' });
+    function load() {
+      again.disabled = true; copy.disabled = true;
+      return api('GET', '/api/customer/waybill-code').then(function (r) { code = r.waybill; out.textContent = code; copy.disabled = false; })
+        .catch(function () { code = ''; out.textContent = 'Hệ thống sẽ cấp mã khi bấm Tạo vận đơn'; })
+        .finally(function () { again.disabled = false; });
+    }
+    copy.addEventListener('click', function () {
+      if (!code) return;
+      var done = function () { copy.textContent = 'Đã sao chép'; setTimeout(function () { copy.textContent = 'Sao chép'; }, 1800); };
+      try { navigator.clipboard.writeText(code).then(done, function () { selectText(out); }); } catch (e) { selectText(out); }
+    });
+    again.addEventListener('click', load);
+    load();
+    return {
+      el: h('div', { class: 'wide wbx' }, [
+        h('span', { class: 'eyebrow', text: 'Mã vận đơn' }),
+        h('div', { class: 'wbx-row' }, [out, h('div', { class: 'wbx-btns' }, [copy, again])]),
+        h('p', { class: 'hint', text: 'Ghi mã này lên từng kiện hàng (hoặc gửi cho nhà cung cấp ghi giúp) để kho Bằng Tường nhận đúng hàng của bạn. Mã được lưu khi bạn bấm "Tạo vận đơn".' })
+      ]),
+      value: function () { return code || undefined; }
+    };
+  }
+  function selectText(el) { try { var r = document.createRange(); r.selectNodeContents(el); var s = getSelection(); s.removeAllRanges(); s.addRange(r); } catch (e) {} }
+
   /* ---------- Chi tiết vận đơn ---------- */
-  var justCreated = null;
+  var justCreated = null, codeChanged = null;
   function detailPage(wb, editMode) {
     var box = h('div', null, h('p', { class: 'empty', text: 'Đang tải vận đơn…' }));
     var wrapEl = h('section', { class: 'sec acct' }, h('div', { class: 'wrap' }, box));
@@ -378,6 +410,7 @@
   }
   function detail(o, events) {
     var fresh = justCreated === o.waybill; justCreated = null;
+    var changedFrom = fresh ? codeChanged : null; codeChanged = null;
     var msg = msgEl();
     var actions = h('div', { class: 'od-actions' });
     if (o.status === 'at_hn') {
@@ -415,6 +448,7 @@
     } });
     return [
       h('a', { class: 'back', href: '#tai-khoan', text: '← Tất cả vận đơn' }),
+      changedFrom ? h('div', { class: 'notice' }, ['Mã ', h('b', { class: 'mono', text: changedFrom }), ' không dùng được (đã qua ngày hoặc trùng mã), hệ thống đã cấp mã mới ', h('b', { class: 'mono', text: o.waybill }), '. Nếu đã gửi mã cũ cho nhà cung cấp, bạn báo họ đổi sang mã mới.']) : null,
       fresh ? h('div', { class: 'notice ok' }, [h('b', { text: 'Đã tạo vận đơn.' }), ' Ghi mã ', h('b', { class: 'mono', text: o.waybill }), ' lên từng kiện hàng (hoặc gửi mã cho nhà cung cấp ghi giúp) để kho Bằng Tường nhận đúng hàng của bạn.']) : null,
       h('div', { class: 'od-grid' }, [
         h('article', { class: 'ticket' }, [

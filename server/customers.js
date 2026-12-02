@@ -146,6 +146,20 @@ module.exports = function mountCustomers({ app, admin, pool, requireAdmin, rateL
     return 'D2D-' + ymd + '-' + r;
   }
   const normWaybill = v => String(v || '').trim().toUpperCase().replace(/\s+/g, '');
+  // Mã vận đơn hiện sẵn trong form: chỉ nhận lại đúng dạng do hệ thống cấp, đúng ngày tạo đơn; sai thì cấp mã mới
+  const WB_RE = new RegExp('^D2D-(\\d{6})-[' + ALPH + ']{5}$');
+  function pickWaybill(proposed, at) {
+    const wb = normWaybill(proposed), m = WB_RE.exec(wb);
+    return m && newWaybill(at).slice(4, 10) === m[1] ? wb : newWaybill(at);
+  }
+  async function freshWaybill(at) { // mã chưa ai dùng
+    for (let i = 0; i < 5; i++) {
+      const wb = newWaybill(at);
+      const { rows } = await pool.query('SELECT 1 FROM orders WHERE waybill = $1', [wb]);
+      if (!rows[0]) return wb;
+    }
+    return newWaybill(at);
+  }
   function orderInput(b) {
     const o = {
       order_code: str(b.order_code, 120), item_name: str(b.item_name, 300), brand: str(b.brand, 160), note: str(b.note, 1000)
@@ -280,6 +294,9 @@ module.exports = function mountCustomers({ app, admin, pool, requireAdmin, rateL
     } catch (e) { next(e); }
   });
   const createLimit = rateLimit({ windowMs: 60 * 60 * 1000, max: 60 });
+  cr.get('/waybill-code', requireCustomer, async (req, res, next) => {
+    try { res.json({ waybill: await freshWaybill() }); } catch (e) { next(e); }
+  });
   cr.post('/orders', requireCustomer, createLimit, json, async (req, res, next) => {
     const client = await pool.connect();
     try {
@@ -292,7 +309,7 @@ module.exports = function mountCustomers({ app, admin, pool, requireAdmin, rateL
         const r = await client.query(
           `INSERT INTO orders (waybill, customer_id, order_code, packages, volume, weight, item_name, brand, note)
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (waybill) DO NOTHING RETURNING *`,
-          [newWaybill(), req.customer.id, o.order_code, o.packages, o.volume, o.weight, o.item_name, o.brand || null, o.note || null]
+          [i === 0 ? pickWaybill(req.body.waybill) : newWaybill(), req.customer.id, o.order_code, o.packages, o.volume, o.weight, o.item_name, o.brand || null, o.note || null]
         );
         row = r.rows[0];
       }
@@ -486,6 +503,12 @@ module.exports = function mountCustomers({ app, admin, pool, requireAdmin, rateL
       next(e);
     }
   });
+  admin.get('/waybill-code', requireAdmin, async (req, res, next) => {
+    try {
+      const d = typeof req.query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date) ? new Date(req.query.date + 'T09:00:00+07:00') : null;
+      res.json({ waybill: await freshWaybill(d && !isNaN(d) ? d : null) });
+    } catch (e) { next(e); }
+  });
   admin.post('/orders', requireAdmin, aj, async (req, res, next) => { // nhân viên tạo vận đơn thay khách
     const client = await pool.connect();
     try {
@@ -510,7 +533,7 @@ module.exports = function mountCustomers({ app, admin, pool, requireAdmin, rateL
         const r = await client.query(
           `INSERT INTO orders (waybill, customer_id, order_code, packages, volume, weight, item_name, brand, note, status, created_at, received_at)
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, COALESCE($11, now()), CASE WHEN $10 = 'delivered' THEN now() END) ON CONFLICT (waybill) DO NOTHING RETURNING *`,
-          [newWaybill(at), cid, o.order_code, o.packages, o.volume, o.weight, o.item_name, o.brand || null, o.note || null, st, at]);
+          [i === 0 ? pickWaybill(b.waybill, at) : newWaybill(at), cid, o.order_code, o.packages, o.volume, o.weight, o.item_name, o.brand || null, o.note || null, st, at]);
         row = r.rows[0];
       }
       if (!row) throw new Error('Không tạo được mã vận đơn');
