@@ -150,7 +150,10 @@
     views.forEach(function (s) { s.hidden = s.dataset.view !== v; });
     links.forEach(function (a) { if (a.getAttribute('href') === '#' + v && !a.classList.contains('menu-cta')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     menu.classList.remove('open'); menuBtn.setAttribute('aria-expanded', 'false');
-    if (isSource) { var t = document.getElementById(hash); if (t) t.scrollIntoView(); } else window.scrollTo(0, 0);
+    var sub = base === 'huong-dan' && hash.split('/')[1], g = sub && document.getElementById('hd-' + sub);
+    if (isSource) { var t = document.getElementById(hash); if (t) t.scrollIntoView(); }
+    else if (g) { g.scrollIntoView(); var hh = g.querySelector('h2'); if (hh) { hh.setAttribute('tabindex', '-1'); hh.focus({ preventScroll: true }); } }
+    else window.scrollTo(0, 0);
   }
   window.addEventListener('hashchange', route);
   menuBtn.addEventListener('click', function () { var o = menu.classList.toggle('open'); menuBtn.setAttribute('aria-expanded', String(o)); });

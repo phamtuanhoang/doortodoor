@@ -196,7 +196,8 @@
           h('li', { text: 'Tạo mã vận đơn cho từng lô hàng gửi về kho Bằng Tường.' }),
           h('li', { text: 'Xem hàng đã tới bước nào: nhập kho Bằng Tường, về kho Hà Nội, đã nhận.' }),
           h('li', { text: 'Xác nhận đã nhận hàng ngay trên điện thoại.' })
-        ])
+        ]),
+        h('p', null, h('a', { href: '#huong-dan', text: 'Xem hướng dẫn sử dụng từng bước →' }))
       ])]))];
   }
   function head(eyebrow, title, lead, extra) {
@@ -238,7 +239,7 @@
         return h('button', { type: 'button', class: 'fchip', 'aria-pressed': String(filter === f[0]), text: f[1] + ' (' + n + ')', onclick: function () { filter = f[0]; page = 1; draw(); } });
       }));
       mount(pager, []);
-      if (!all.length) return mount(box, h('div', { class: 'empty-box' }, [h('h3', { text: 'Bạn chưa có vận đơn nào' }), h('p', { text: 'Tạo vận đơn khi bạn chuẩn bị gửi hàng về kho Bằng Tường. Ghi mã vận đơn lên kiện hàng để kho nhận đúng.' }), h('a', { class: 'btn btn-main', href: '#tai-khoan/tao-don', text: 'Tạo vận đơn đầu tiên' })]));
+      if (!all.length) return mount(box, h('div', { class: 'empty-box' }, [h('h3', { text: 'Bạn chưa có vận đơn nào' }), h('p', { text: 'Tạo vận đơn khi bạn chuẩn bị gửi hàng về kho Bằng Tường. Ghi mã vận đơn lên kiện hàng để kho nhận đúng.' }), h('a', { class: 'btn btn-main', href: '#tai-khoan/tao-don', text: 'Tạo vận đơn đầu tiên' }), h('p', null, h('a', { href: '#huong-dan/tao-don', text: 'Xem hướng dẫn tạo vận đơn' }))]));
       var rows = found.filter(function (o) { return match(o, filter); });
       if (!rows.length) return mount(box, h('p', { class: 'empty', text: q ? 'Không tìm thấy đơn nào khớp "' + query.trim() + '".' : 'Không có đơn nào trong mục này.' }));
       var size = PAGE_SIZE[view], pages = Math.ceil(rows.length / size);
